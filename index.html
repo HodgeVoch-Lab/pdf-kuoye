@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233b6ef6'/><rect x='30' y='18' width='40' height='64' rx='6' fill='white' fill-opacity='.35'/><rect x='38' y='38' width='24' height='44' rx='4' fill='white'/></svg>" />
+<title>PDF 扩页神器</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1f2329;
+    --muted: #6b7280;
+    --primary: #3b6ef6;
+    --primary-dark: #2f5ad6;
+    --primary-soft: #eaf0ff;
+    --border: #e5e7eb;
+    --radius: 12px;
+    --shadow: 0 1px 3px rgba(16, 24, 40, 0.08), 0 4px 16px rgba(16, 24, 40, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .topbar {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .logo {
+    width: 36px; height: 36px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #3b6ef6, #7a5cff);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 18px;
+    flex-shrink: 0;
+  }
+  .topbar h1 { font-size: 17px; margin: 0; font-weight: 700; }
+  .topbar .sub { font-size: 12px; color: var(--muted); margin: 0; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px; }
+
+  /* 空状态 */
+  #dropZone {
+    border: 2px dashed #c7cbd4;
+    border-radius: 16px;
+    background: var(--card);
+    padding: 70px 30px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .1s;
+  }
+  #dropZone:hover, #dropZone.drag { border-color: var(--primary); background: var(--primary-soft); }
+  #dropZone .big { font-size: 44px; }
+  #dropZone h2 { margin: 14px 0 6px; font-size: 20px; }
+  #dropZone p { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: none; border-radius: 10px; cursor: pointer;
+    font-size: 14px; font-weight: 600; padding: 11px 20px;
+    transition: background .15s, transform .05s;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-ghost { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: #f7f8fa; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+  /* 主布局 */
+  .layout { display: none; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .layout.show { display: grid; }
+  /* 左侧设置区：页面滚动时固定在视口顶部，不跟随内容滚动。
+     grid 项默认会被 stretch 撑满整行高度，必须 align-self:start 让 sticky 生效 */
+  .layout > aside {
+    position: sticky;
+    top: 88px;
+    align-self: start;
+    max-height: calc(100vh - 100px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card .hd { padding: 16px 18px 0; font-weight: 700; font-size: 14px; }
+  .card .bd { padding: 16px 18px 18px; }
+  .layout > aside .hd, .settings-actions { flex-shrink: 0; }
+  .layout > aside .bd { min-height: 0; overflow-y: auto; }
+  .settings-actions { display: grid; gap: 8px; padding: 12px 18px 18px; border-top: 1px solid var(--border); }
+  .settings-actions .btn { justify-content: center; }
+
+  .field { margin-bottom: 18px; }
+  .field:last-child { margin-bottom: 0; }
+  .label { font-size: 13px; font-weight: 600; margin-bottom: 8px; display: block; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .dir-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dir-opt {
+    border: 1px solid var(--border); border-radius: 9px; padding: 10px 8px;
+    text-align: center; cursor: pointer; font-size: 13px; user-select: none;
+    transition: border-color .12s, background .12s;
+  }
+  .dir-opt:hover { border-color: var(--primary); }
+  .dir-opt.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); font-weight: 600; }
+
+  .presets { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid var(--border); background: #fff; border-radius: 8px;
+    padding: 6px 12px; cursor: pointer; font-size: 13px; transition: all .12s;
+  }
+  .chip:hover { border-color: var(--primary); }
+  .chip.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); font-weight: 600; }
+  input[type="number"] {
+    width: 80px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; text-align: center;
+  }
+  input[type="color"] { width: 46px; height: 34px; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: #fff; cursor: pointer; }
+
+  /* 纸张底色色板 */
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch {
+    width: 38px; height: 30px; border-radius: 8px;
+    border: 1px solid #dcdfe4; cursor: pointer;
+    transition: transform .1s, box-shadow .12s, border-color .12s;
+    position: relative;
+  }
+  .swatch:hover { transform: translateY(-1px); border-color: var(--primary); }
+  .swatch.active { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+  .swatch.active::after {
+    content: '✓'; position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: var(--primary-dark);
+  }
+  .custom-color { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .custom-color .hint { margin: 0; }
+
+  .schematic { display: flex; gap: 6px; margin-top: 4px; height: 64px; }
+  .schematic .box {
+    border-radius: 6px; border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; color: var(--muted);
+  }
+  .schematic .blank { background: repeating-linear-gradient(45deg, #fafbfc, #fafbfc 6px, #f0f2f5 6px, #f0f2f5 12px); }
+  .schematic .content { background: #fff; border-color: var(--primary); color: var(--primary-dark); font-weight: 600; }
+
+  /* 缩略图区 */
+  .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .file-tag {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 14px; font-size: 13px; display: inline-flex; align-items: center; gap: 8px;
+    max-width: min(420px, 100%); white-space: nowrap;
+  }
+  .file-tag .name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .file-tag .pages { color: var(--muted); }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); grid-auto-rows: 300px; gap: 16px; }
+  .thumb {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; min-width: 0; justify-content: end;
+  }
+  .thumb canvas {
+    width: 100%; min-height: 0; flex: 1 1 auto; object-fit: contain; display: block; border-radius: 5px;
+    border: 1px solid #eef0f3; background: #fff;
+  }
+  .thumb .cap { font-size: 12px; color: var(--muted); margin-top: 8px; text-align: center; overflow-wrap: anywhere; }
+  .thumb .cap b { color: var(--text); }
+
+  #resultCard { scroll-margin-top: 88px; }
+  .result-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .badge {
+    background: #e6f7ef; color: #0e7a4b; border: 1px solid #bfe8d4; border-radius: 20px;
+    padding: 4px 12px; font-size: 12px; font-weight: 600;
+  }
+  .badge.stale { background: #fff5e4; color: #824b0b; border-color: #efdab2; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
+    background: #1f2329; color: #fff; padding: 12px 22px; border-radius: 10px;
+    font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 100;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+  .toast.err { background: #c0392b; }
+
+  .loading { text-align: center; padding: 60px; color: var(--muted); font-size: 14px; }
+  .spinner {
+    width: 28px; height: 28px; border: 3px solid var(--border); border-top-color: var(--primary);
+    border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 860px) {
+    .layout.show { grid-template-columns: minmax(0, 1fr); }
+    .layout > aside { position: static; max-height: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="logo">扩</div>
+    <div>
+      <h1>PDF 扩页神器</h1>
+      <p class="sub">给每页左右（或上下）扩出等宽空白，导入 GoodNotes 记笔记更从容</p>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- 空状态：拖入 PDF -->
+    <div id="dropZone">
+      <div class="big">📄</div>
+      <h2>把 PDF 拖到这里，或点击选择文件</h2>
+      <p>支持本地 PDF 文件 · 全程在本机处理</p>
+      <button class="btn btn-primary" id="pickBtn">选择 PDF 文件</button>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden />
+    </div>
+
+    <!-- 主布局 -->
+    <div class="layout" id="layout">
+      <!-- 左侧设置 -->
+      <aside class="card">
+        <div class="hd">扩页设置</div>
+        <div class="bd">
+          <div class="field">
+            <label class="label">扩页方向</label>
+            <div class="dir-grid" id="dirGrid">
+              <div class="dir-opt active" data-dir="lr">左右扩</div>
+              <div class="dir-opt" data-dir="left">仅左侧</div>
+              <div class="dir-opt" data-dir="right">仅右侧</div>
+              <div class="dir-opt" data-dir="tb">上下扩</div>
+              <div class="dir-opt" data-dir="top">仅上方</div>
+              <div class="dir-opt" data-dir="bottom">仅下方</div>
+            </div>
+            <div class="schematic" id="schematic"></div>
+            <p class="hint" id="dirHint"></p>
+          </div>
+
+          <div class="field">
+            <label class="label">扩展倍数（相对本页宽/高）</label>
+            <div class="presets" id="factorRow">
+              <span class="chip" data-f="0.5">0.5×</span>
+              <span class="chip active" data-f="1">1×</span>
+              <span class="chip" data-f="1.5">1.5×</span>
+              <span class="chip" data-f="2">2×</span>
+              <input type="number" id="factorInput" min="0" step="0.1" value="1" />
+            </div>
+            <p class="hint">1× 表示扩出的空白与本页同等宽/高（通常推荐）</p>
+          </div>
+
+          <div class="field">
+            <label class="label">空白区风格</label>
+            <div class="presets" id="styleRow">
+              <span class="chip active" data-style="solid">纯色</span>
+              <span class="chip" data-style="grid">网格</span>
+              <span class="chip" data-style="dots">点阵</span>
+              <span class="chip" data-style="lines">横线</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label">纸张底色</label>
+            <div class="swatches" id="bgSwatches">
+              <span class="swatch active" data-color="#FFFFFF" style="background:#FFFFFF" title="纯白"></span>
+              <span class="swatch" data-color="#FBF7EE" style="background:#FBF7EE" title="象牙白"></span>
+              <span class="swatch" data-color="#F7F0D8" style="background:#F7F0D8" title="米黄（护眼）"></span>
+              <span class="swatch" data-color="#F2F3F5" style="background:#F2F3F5" title="浅灰"></span>
+              <span class="swatch" data-color="#EDF4FC" style="background:#EDF4FC" title="淡蓝"></span>
+              <span class="swatch" data-color="#EEF6EE" style="background:#EEF6EE" title="淡绿"></span>
+            </div>
+            <div class="custom-color">
+              <input type="color" id="bgColor" value="#FFFFFF" title="自定义颜色" />
+              <span class="hint" id="bgColorHint">自定义</span>
+            </div>
+            <p class="hint">空白区底色，护眼色推荐「米黄」</p>
+          </div>
+
+          <div class="field" id="patternFields" style="display:none;">
+            <label class="label">图案颜色</label>
+            <input type="color" id="patternColor" value="#D5DAE1" />
+            <label class="label" style="margin-top:12px;">间距（mm）</label>
+            <input type="number" id="spacingInput" min="2" max="50" step="0.5" value="5" />
+            <p class="hint">网格 / 点阵 / 横线的间距，常用 5mm</p>
+          </div>
+
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-primary" id="genBtn">
+            ⚡ 生成扩页 PDF
+          </button>
+          <button class="btn btn-ghost" id="downloadBtn" disabled>⬇ 下载扩页后的 PDF</button>
+        </div>
+      </aside>
+
+      <!-- 右侧预览 -->
+      <main>
+        <div class="toolbar">
+          <div class="file-tag"><span>📄</span><span class="name" id="fileName"></span><span class="pages" id="pageInfo"></span></div>
+          <button class="btn btn-ghost" id="changeBtn">更换文件</button>
+        </div>
+        <div class="card" style="padding:18px;">
+          <div style="font-weight:700; margin-bottom:14px;">原页面预览</div>
+          <div class="thumbs" id="origThumbs"></div>
+        </div>
+        <div class="card" id="resultCard" style="padding:18px; margin-top:24px; display:none;">
+          <div class="result-head">
+            <div style="font-weight:700;">扩页结果预览</div>
+            <span class="badge" id="resultStatus" aria-live="polite">✓ 已生成</span>
+            <span style="flex:1"></span>
+            <button class="btn btn-ghost" id="backBtn">返回修改</button>
+          </div>
+          <div class="thumbs" id="resultThumbs"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="lib/pdf.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

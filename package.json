@@ -1,0 +1,55 @@
+{
+  "name": "pdf-kuoye",
+  "version": "1.0.0",
+  "description": "PDF 扩页神器 - 给 PDF 每页左右/上下扩出空白，方便在 GoodNotes 等笔记软件中记笔记",
+  "main": "main.js",
+  "author": "PDF扩页神器",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "batch": "node --max-old-space-size=10240 --expose-gc batch-expand.js"
+  },
+  "build": {
+    "appId": "com.pdfkuoye.app",
+    "productName": "PDF扩页神器",
+    "asar": false,
+    "npmRebuild": false,
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "index.html",
+      "app.js",
+      "expandCore.js",
+      "expand-worker.js",
+      "expand-file.js",
+      "large-pdf.js",
+      "main.js",
+      "preload.js",
+      "lib/**/*",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "licenses/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "PDF扩页神器.exe"
+    },
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

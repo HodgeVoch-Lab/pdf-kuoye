@@ -1,0 +1,29 @@
+# Local application data and generated files
+.workbuddy/
+node_modules/
+output/
+dist-v*/
+release/
+*.exe
+*.tmp
+*.bak
+*.log
+.env
+.env.*
+!.env.example
+.codex/
+.agents/
+
+# Only keep reusable regression tests and their dependency manifest
+test/*
+!test/package.json
+!test/package-lock.json
+!test/expandCore.old.js
+!test/verify-new-core.js
+!test/verify-repair-core.js
+!test/verify-repair-app.js
+!test/verify-large-pdf.js
+
+# This handoff contains machine-specific paths and operational notes
+HANDOFF.md
+创建桌面快捷方式.ps1
