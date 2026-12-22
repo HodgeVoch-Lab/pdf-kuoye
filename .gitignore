@@ -23,6 +23,8 @@ test/*
 !test/verify-repair-core.js
 !test/verify-repair-app.js
 !test/verify-large-pdf.js
+!test/verify-pdf-compatibility.js
+!test/check-pdf-compatibility.py
 
 # This handoff contains machine-specific paths and operational notes
 HANDOFF.md

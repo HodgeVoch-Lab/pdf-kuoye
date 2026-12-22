@@ -19,9 +19,10 @@ npm run dist
 npm ci --prefix test
 node test/verify-new-core.js
 node test/verify-repair-core.js
+node test/verify-pdf-compatibility.js
 ```
 
-修改 `expandCore.js` 后，`verify-new-core.js` 的四种旋转与六种扩页方向应全部通过，共 24 组像素对比。`verify-repair-core.js` 检查裁剪框、注释、跳转、书签和图案。
+修改 `expandCore.js` 后，`verify-new-core.js` 的四种旋转与六种扩页方向应全部通过，共 24 组像素对比。`verify-repair-core.js` 检查裁剪框、注释、跳转、书签和图案。`verify-pdf-compatibility.js` 构造增量更新和同号不同版本的 PDF，分别检查普通和大文件写出路径；该测试需要 Python 环境安装 `pikepdf` 与 `pymupdf`。
 
 桌面流程使用 Electron 运行：
 
