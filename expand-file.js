@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const PDFLib = require('./lib/pdf-lib.min.js');
-const { expandDocument } = require('./expandCore.js');
+const { expandDocument, normalizeIndirectReferences } = require('./expandCore.js');
 
 function objectBytes(object) {
   const bytes = Buffer.alloc(object.sizeInBytes());
@@ -44,6 +44,7 @@ async function expandFile(source, output, options) {
   const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
   expandDocument(PDFLib, doc, options);
   await doc.flush();
+  normalizeIndirectReferences(PDFLib, doc.context);
 
   const plan = await PDFLib.PDFStreamWriter.forContext(doc.context, 50).computeBufferSize();
   const target = fs.createWriteStream(output, { flags: 'wx' });

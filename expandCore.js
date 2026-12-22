@@ -230,7 +230,62 @@
   async function expandPDF(PDFLib, src, options = {}) {
     const doc = await PDFLib.PDFDocument.load(src, { updateMetadata: false });
     expandDocument(PDFLib, doc, options);
+    await doc.flush();
+    normalizeIndirectReferences(PDFLib, doc.context);
     return doc.save({ updateFieldAppearances: false });
+  }
+
+  // pdf-lib keeps old and current generations from incremental updates in its
+  // object map. An XRef can contain only one entry for each object number, so
+  // writing both generations under that number makes /Root and other references
+  // ambiguous. Give every nonzero generation a new number and rewrite refs in
+  // the parsed object graph without touching any page content or image bytes.
+  function normalizeIndirectReferences(lib, context) {
+    const objects = context.enumerateIndirectObjects();
+    const oldToNew = new Map();
+    for (const [ref] of objects) {
+      if (ref.generationNumber !== 0) {
+        oldToNew.set(ref.toString(), context.nextRef());
+      }
+    }
+    if (oldToNew.size === 0) return 0;
+
+    const seen = new Set();
+    function replace(value) {
+      if (value instanceof lib.PDFRef) return oldToNew.get(value.toString()) || value;
+      if (!value || seen.has(value)) return value;
+      if (value instanceof lib.PDFStream) {
+        seen.add(value);
+        replace(value.dict);
+      } else if (value instanceof lib.PDFDict) {
+        seen.add(value);
+        for (const [key, entry] of value.entries()) {
+          const updated = replace(entry);
+          if (updated !== entry) value.set(key, updated);
+        }
+      } else if (value instanceof lib.PDFArray) {
+        seen.add(value);
+        for (let index = 0; index < value.size(); index++) {
+          const entry = value.get(index);
+          const updated = replace(entry);
+          if (updated !== entry) value.set(index, updated);
+        }
+      }
+      return value;
+    }
+
+    for (const [, object] of objects) replace(object);
+    for (const [key, value] of Object.entries(context.trailerInfo)) {
+      context.trailerInfo[key] = replace(value);
+    }
+    for (const [ref, object] of objects) {
+      const replacement = oldToNew.get(ref.toString());
+      if (replacement) {
+        context.assign(replacement, object);
+        context.delete(ref);
+      }
+    }
+    return oldToNew.size;
   }
 
   function expandDocument(PDFLib, doc, options = {}) {
@@ -270,5 +325,5 @@
     shiftDestinations(PDFLib, doc, offsets);
   }
 
-  return { expandPDF, expandDocument };
+  return { expandPDF, expandDocument, normalizeIndirectReferences };
 });
